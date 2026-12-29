@@ -3,482 +3,191 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trackmania-RL — Telemetry-only SAC for Trackmania 2020</title>
-<meta name="description" content="Work-in-progress reinforcement learning system for Trackmania 2020: local 20 Hz Windows telemetry inference and remote Modal T4 GPU SAC training over pinned TLS.">
-<meta property="og:title" content="Trackmania-RL — Telemetry-only SAC (Work in progress)">
-<meta property="og:description" content="Local 20 Hz Windows telemetry inference with remote Modal T4 GPU SAC training. Plotted from the actual recorded 1,291 m route.">
+<title>Trackmania-RL</title>
+<meta name="description" content="Work-in-progress telemetry-only SAC setup for Trackmania 2020: local 20 Hz Windows inference and remote Modal T4 GPU training.">
+<meta property="og:title" content="Trackmania-RL">
+<meta property="og:description" content="Telemetry-only SAC for Trackmania 2020 (work in progress).">
 <meta property="og:image" content="https://nishanth1812.github.io/Trackmania-RL/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
 :root {
-  color-scheme: light;
-  --chalk: #f3f1eb;
-  --paper: #faf9f5;
-  --asphalt: #131619;
-  --asphalt-2: #1c2126;
-  --ink: #131619;
-  --muted: #525c64;
-  --rule: #d5d1c6;
-  --rule-strong: #b4afa2;
-  --red: #dc3b26;
-  --blue: #256380;
-  --ok: #1d744a;
-  --cond: "Barlow Condensed", system-ui, sans-serif;
-  --sans: "IBM Plex Sans", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --ink: #141618;
+  --muted: #5a6168;
+  --rule: #dddad1;
+  --code-bg: #f0eee8;
+  --red: #c9311e;
+  --corridor: #b8cedb;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131518;
+    --ink: #eceae4;
+    --muted: #98a0a8;
+    --rule: #282d33;
+    --code-bg: #1b1e23;
+    --red: #e85543;
+    --corridor: #2a4658;
+  }
+}
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: var(--chalk);
+  background: var(--bg);
   color: var(--ink);
-  font: 15.5px/1.62 var(--sans);
-  overflow-x: clip;
-  -webkit-font-smoothing: antialiased;
+  font: 16.5px/1.66 var(--sans);
 }
-a { color: var(--blue); text-decoration: none; }
-a:hover { text-decoration: underline; text-underline-offset: .2em; }
-:focus-visible { outline: 2.5px solid var(--red); outline-offset: 3px; }
+main, footer {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding-inline: 1.5rem;
+}
+a { color: inherit; text-underline-offset: .2em; text-decoration-color: var(--muted); }
+a:hover { text-decoration-color: var(--red); }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 code, pre { font-family: var(--mono); }
+code { font-size: .86em; }
+p code, li code { background: var(--code-bg); padding: .1em .32em; border-radius: 3px; }
 
-.wrap { max-width: 74rem; margin: 0 auto; padding: 0 1.5rem; }
-
-/* Dark asphalt top masthead */
-.topbar {
-  background: var(--asphalt);
-  color: var(--chalk);
-  border-bottom: 3px solid var(--red);
-}
-.topbar-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 4.15rem;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .7rem;
-  color: var(--chalk);
-  font: 700 1.45rem/1 var(--cond);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-.brand:hover { text-decoration: none; }
-.wip-tag {
-  font: 600 .7rem/1 var(--mono);
-  letter-spacing: .07em;
-  text-transform: uppercase;
-  padding: .32rem .6rem;
-  background: rgba(220, 59, 38, .18);
-  border: 1px solid var(--red);
-  color: #ff9c8f;
-  border-radius: 2px;
-}
-.nav { display: flex; align-items: center; gap: 1.35rem; font-size: .88rem; }
-.nav a { color: #b9c2c9; }
-.nav a:hover { color: var(--chalk); text-decoration: none; }
-.nav .gh-btn {
-  color: var(--chalk);
-  background: var(--red);
-  padding: .42rem .9rem;
-  border-radius: 3px;
-  font: 600 .82rem/1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .04em;
-}
-.nav .gh-btn:hover { background: #e84c38; }
-
-/* Survey Hero */
-.hero {
-  padding: 3rem 0 3.25rem;
-  border-bottom: 1.5px solid var(--asphalt);
-  background-image:
-    linear-gradient(to right, rgba(37,99,128,.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(37,99,128,.07) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 2.5rem;
-  align-items: center;
-}
-.hero-grid > * { min-width: 0; }
-.sheet-id {
-  margin: 0 0 .75rem;
-  font: 600 .74rem/1 var(--mono);
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  color: var(--blue);
-}
-h1 {
-  margin: 0 0 .9rem;
-  font: 700 clamp(2.4rem, 5.2vw, 3.85rem)/.96 var(--cond);
-  text-transform: uppercase;
-  letter-spacing: .01em;
-}
-.lead {
-  margin: 0 0 1.35rem;
-  color: #313940;
-  font-size: 1.02rem;
-  max-width: 52ch;
-}
-.honest-box {
-  padding: .85rem 1rem;
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  border-left: 4px solid var(--red);
-  font-size: .88rem;
-  color: #2c3339;
-}
-.honest-box strong { color: var(--ink); }
-
-/* Circuit Survey Plate */
-.survey-plate {
-  background: var(--asphalt);
-  color: var(--chalk);
-  border: 1.5px solid var(--asphalt);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.plate-bar {
+main { padding-top: 2.75rem; padding-bottom: 3.75rem; }
+.head-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: .5rem 1rem;
-  padding: .65rem 1rem;
-  background: var(--asphalt-2);
-  border-bottom: 1px solid #2c343c;
-  font: 500 .72rem/1 var(--mono);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: #9ba7b0;
+  align-items: baseline;
+  gap: .5rem 1.5rem;
+  margin-bottom: 1.25rem;
 }
-.plate-bar b { color: var(--chalk); }
-.circuit-svg { display: block; width: 100%; height: auto; }
-.plate-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid #2c343c;
-  background: var(--asphalt-2);
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4.4vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -.03em;
 }
-.p-stat {
-  padding: .75rem .9rem;
-  border-right: 1px solid #2c343c;
+.links { display: flex; gap: 1.1rem; font-size: .92rem; color: var(--muted); }
+.links a { text-decoration: none; }
+.links a:hover { color: var(--ink); text-decoration: underline; }
+
+p { margin: 0 0 1rem; max-width: 62ch; }
+.status-line { color: var(--muted); font-size: .95rem; }
+
+/* Frameless plotted route centerline straight from tracks/v1/route.npz */
+figure {
+  margin: 2rem 0 2.5rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
-.p-stat:last-child { border-right: 0; }
-.p-stat span {
-  display: block;
-  font: 500 .66rem/1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .07em;
-  color: #8c98a1;
-}
-.p-stat strong {
-  display: block;
-  margin-top: .3rem;
-  font: 600 .95rem/1 var(--mono);
-  font-variant-numeric: tabular-nums;
+figure svg { display: block; width: 100%; max-height: 21rem; height: auto; }
+figcaption {
+  margin-top: .75rem;
+  font: .82rem/1.5 var(--mono);
+  color: var(--muted);
 }
 
-/* Sections */
-section {
-  padding: 3.5rem 0;
-  border-bottom: 1px solid var(--rule-strong);
-}
-section:last-of-type { border-bottom: 0; }
-.sec-kicker {
-  margin: 0 0 .35rem;
-  font: 600 .73rem/1 var(--mono);
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  color: var(--blue);
-}
 h2 {
-  margin: 0 0 .55rem;
-  font: 700 clamp(1.75rem, 3.2vw, 2.35rem)/1.04 var(--cond);
-  text-transform: uppercase;
-  letter-spacing: .015em;
+  margin: 2.5rem 0 .7rem;
+  font-size: 1.22rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
 }
-.sec-sub { margin: 0 0 1.75rem; max-width: 66ch; color: var(--muted); }
+ul { margin: 0 0 1.25rem; padding-left: 1.2rem; max-width: 62ch; }
+li { margin-bottom: .45rem; }
 
-/* Distributed Topology */
-.topo-card {
-  padding: 1.4rem;
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  overflow-x: auto;
-}
-.topo-svg { display: block; width: 100%; min-width: 680px; height: auto; }
-
-/* Observation contract & phase status */
-.two-col {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 2.5rem;
-  align-items: start;
-}
-.two-col > * { min-width: 0; }
-table.spec {
+table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  font-size: .88rem;
+  margin: 1rem 0 1.5rem;
+  font-size: .92rem;
 }
-table.spec th, table.spec td {
+th, td {
   text-align: left;
-  padding: .62rem .85rem;
+  padding: .55rem 1rem .55rem 0;
   border-bottom: 1px solid var(--rule);
   vertical-align: top;
 }
-table.spec th {
-  font: 600 .7rem/1.3 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .07em;
-  background: var(--asphalt);
-  color: var(--chalk);
-}
-table.spec code { font-size: .79rem; }
-.badge {
-  display: inline-block;
-  font: 600 .68rem/1 var(--mono);
-  text-transform: uppercase;
-  padding: .24rem .45rem;
-  border-radius: 2px;
-  white-space: nowrap;
-}
-.b-done { background: #dff2e8; color: var(--ok); }
-.b-next { background: #fbe3df; color: var(--red); }
+th { color: var(--muted); font-weight: 600; font-size: .84rem; border-bottom-color: var(--ink); }
 
-.caveats {
-  margin: 1.25rem 0 0;
-  padding: 1rem 1.15rem;
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  font-size: .88rem;
-  color: var(--muted);
+pre {
+  margin: 1rem 0 1.5rem;
+  padding: .95rem 1.15rem;
+  background: var(--code-bg);
+  border-radius: 5px;
+  overflow-x: auto;
+  font-size: .82rem;
+  line-height: 1.62;
 }
-.caveats strong { color: var(--ink); }
-.caveats ul { margin: .5rem 0 0; padding-left: 1.15rem; }
-.caveats li { margin-bottom: .4rem; }
 
 footer {
-  background: var(--asphalt);
-  color: #9ba7b0;
-  padding: 2rem 0 2.75rem;
-  font-size: .86rem;
-}
-footer a { color: var(--chalk); }
-.foot-inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .75rem 2rem;
-}
-.foot-links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
-
-@media (max-width: 58rem) {
-  .hero-grid, .two-col { grid-template-columns: minmax(0, 1fr); }
-  .plate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 36rem) {
-  .wip-tag { display: none; }
-  .nav a:not(.gh-btn) { display: none; }
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+  border-top: 1px solid var(--rule);
+  font-size: .88rem;
+  color: var(--muted);
 }
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap topbar-inner">
-    <div style="display:flex;align-items:center;gap:.9rem">
-      <a class="brand" href="./">
-        <img src="mark.svg" alt="" width="34" height="34">
-        <span>Trackmania-RL</span>
-      </a>
-      <span class="wip-tag">Work in progress &middot; Pre-training</span>
-    </div>
-    <nav class="nav" aria-label="Primary">
-      <a href="#topology">Topology</a>
-      <a href="#contract">Contract</a>
-      <a href="#status">Status</a>
-      <a class="gh-btn" href="https://github.com/Nishanth1812/Trackmania-RL">GitHub</a>
-    </nav>
-  </div>
-</header>
-
 <main>
-  <div class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <p class="sheet-id">Survey Sheet V1 &middot; TMRL 0.7.1 + SAC</p>
-        <h1>Local 20 Hz telemetry.<br>Remote Modal T4 training.</h1>
-        <p class="lead">An asynchronous reinforcement learning pipeline for Trackmania 2020. Windows runs the game, Openplanet telemetry, and CPU policy inference at 20 Hz; a Modal T4 GPU runs Soft Actor-Critic updates over a pinned-TLS TCP tunnel. No screenshots or CNNs.</p>
-        <div class="honest-box">
-          <strong>Current state:</strong> Telemetry decoding, virtual gamepad control, full-race reset checks, the <code>tracks/v1</code> reference route, reward fixtures, and the Modal T4 trainer verification (M6) are complete. <strong>Full live driving policy training (Phase J) has not been run yet</strong> — no lap-time or convergence results are claimed.
-        </div>
-      </div>
-
-      <figure class="survey-plate" style="margin:0">
-        <div class="plate-bar">
-          <span><b>TRACKS/V1/ROUTE.NPZ</b> &middot; RECORDED CENTERLINE</span>
-          <span>SHA256 7e7e94aa&hellip;</span>
-        </div>
-        <svg class="circuit-svg" viewBox="0 0 560 300" role="img" aria-label="Actual plotted vector map of tracks/v1/route.npz spanning 1,291.3 meters from spawn to finish">
-          <!-- Blueprint grid -->
-          <g stroke="#242b32" stroke-width="1">
-            <line x1="0" y1="60" x2="560" y2="60"/>
-            <line x1="0" y1="120" x2="560" y2="120"/>
-            <line x1="0" y1="180" x2="560" y2="180"/>
-            <line x1="0" y1="240" x2="560" y2="240"/>
-            <line x1="80" y1="0" x2="80" y2="300"/>
-            <line x1="160" y1="0" x2="160" y2="300"/>
-            <line x1="240" y1="0" x2="240" y2="300"/>
-            <line x1="320" y1="0" x2="320" y2="300"/>
-            <line x1="400" y1="0" x2="400" y2="300"/>
-            <line x1="480" y1="0" x2="480" y2="300"/>
-          </g>
-          <!-- +/- 10m corridor band -->
-          <path d="M 397.9,47.3 L 392.8,48.1 L 387.8,49.7 L 382.7,51.0 L 377.5,50.8 L 372.9,48.4 L 370.0,44.1 L 367.9,39.4 L 366.4,34.4 L 363.0,30.5 L 358.0,30.0 L 352.9,31.1 L 347.9,32.7 L 343.8,35.8 L 340.2,39.6 L 336.6,43.5 L 333.3,47.5 L 331.0,52.2 L 330.0,57.3 L 329.6,62.5 L 329.8,67.7 L 330.2,72.9 L 330.6,77.7 L 331.1,81.9 L 331.7,86.1 L 332.2,90.9 L 332.9,96.0 L 333.5,101.1 L 334.1,105.8 L 334.6,110.2 L 335.7,109.4 L 337.9,104.9 L 336.2,108.5 L 336.5,107.3 L 338.5,102.5 L 339.8,99.9 L 337.9,104.6 L 335.9,109.3 L 334.0,113.3 L 332.7,117.4 L 332.0,122.2 L 332.5,127.3 L 332.7,132.2 L 332.4,137.2 L 331.8,142.4 L 331.7,147.6 L 331.6,152.8 L 330.6,157.9 L 328.4,162.6 L 325.3,166.9 L 321.3,170.2 L 317.1,173.2 L 312.5,175.8 L 307.8,178.0 L 302.7,179.3 L 297.6,180.4 L 292.4,180.8 L 287.2,180.9 L 282.6,180.8 L 278.5,180.7 L 274.1,180.6 L 269.2,180.4 L 264.1,180.3 L 259.7,180.1 L 255.7,180.0 L 250.5,179.5 L 245.3,179.1 L 240.1,178.8 L 234.9,179.3 L 230.1,180.1 L 225.2,180.9 L 220.1,181.8 L 215.1,182.5 L 210.3,182.3 L 205.2,181.4 L 200.1,180.6 L 194.8,180.4 L 189.7,180.8 L 184.6,182.2 L 179.7,184.0 L 175.2,186.6 L 171.3,190.1 L 168.4,194.4 L 166.4,199.3 L 165.4,204.4 L 164.5,209.5 L 163.8,214.7 L 163.2,219.9 L 162.6,225.1 L 162.1,230.3 L 162.3,235.5 L 163.2,240.6 L 164.9,245.6 L 167.2,250.3 L 170.1,254.6 L 173.6,258.4 L 177.8,261.5 L 182.3,264.3 L 187.0,266.4 L 192.0,268.1 L 197.0,269.4 L 202.2,269.9 L 207.4,270.0 L 212.7,269.8 L 217.9,269.6 L 223.1,269.3 L 228.2,269.1 L 233.0,268.8 L 237.9,268.5 L 242.9,268.2 L 247.9,267.9 L 252.9,267.6 L 258.0,267.3 L 263.2,267.0 L 268.3,266.7 L 273.5,266.3 L 278.7,266.0 L 283.9,265.7 L 289.1,265.4 L 294.3,265.1 L 299.5,264.8 L 304.7,264.5 L 309.8,264.2 L 314.8,263.9 L 319.9,263.5 L 325.1,263.3 L 330.3,263.0 L 335.5,262.6 L 340.8,262.3 L 346.5,261.9" fill="none" stroke="#3b82a6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".28"/>
-          <!-- Recorded centerline -->
-          <path d="M 397.9,47.3 L 392.8,48.1 L 387.8,49.7 L 382.7,51.0 L 377.5,50.8 L 372.9,48.4 L 370.0,44.1 L 367.9,39.4 L 366.4,34.4 L 363.0,30.5 L 358.0,30.0 L 352.9,31.1 L 347.9,32.7 L 343.8,35.8 L 340.2,39.6 L 336.6,43.5 L 333.3,47.5 L 331.0,52.2 L 330.0,57.3 L 329.6,62.5 L 329.8,67.7 L 330.2,72.9 L 330.6,77.7 L 331.1,81.9 L 331.7,86.1 L 332.2,90.9 L 332.9,96.0 L 333.5,101.1 L 334.1,105.8 L 334.6,110.2 L 335.7,109.4 L 337.9,104.9 L 336.2,108.5 L 336.5,107.3 L 338.5,102.5 L 339.8,99.9 L 337.9,104.6 L 335.9,109.3 L 334.0,113.3 L 332.7,117.4 L 332.0,122.2 L 332.5,127.3 L 332.7,132.2 L 332.4,137.2 L 331.8,142.4 L 331.7,147.6 L 331.6,152.8 L 330.6,157.9 L 328.4,162.6 L 325.3,166.9 L 321.3,170.2 L 317.1,173.2 L 312.5,175.8 L 307.8,178.0 L 302.7,179.3 L 297.6,180.4 L 292.4,180.8 L 287.2,180.9 L 282.6,180.8 L 278.5,180.7 L 274.1,180.6 L 269.2,180.4 L 264.1,180.3 L 259.7,180.1 L 255.7,180.0 L 250.5,179.5 L 245.3,179.1 L 240.1,178.8 L 234.9,179.3 L 230.1,180.1 L 225.2,180.9 L 220.1,181.8 L 215.1,182.5 L 210.3,182.3 L 205.2,181.4 L 200.1,180.6 L 194.8,180.4 L 189.7,180.8 L 184.6,182.2 L 179.7,184.0 L 175.2,186.6 L 171.3,190.1 L 168.4,194.4 L 166.4,199.3 L 165.4,204.4 L 164.5,209.5 L 163.8,214.7 L 163.2,219.9 L 162.6,225.1 L 162.1,230.3 L 162.3,235.5 L 163.2,240.6 L 164.9,245.6 L 167.2,250.3 L 170.1,254.6 L 173.6,258.4 L 177.8,261.5 L 182.3,264.3 L 187.0,266.4 L 192.0,268.1 L 197.0,269.4 L 202.2,269.9 L 207.4,270.0 L 212.7,269.8 L 217.9,269.6 L 223.1,269.3 L 228.2,269.1 L 233.0,268.8 L 237.9,268.5 L 242.9,268.2 L 247.9,267.9 L 252.9,267.6 L 258.0,267.3 L 263.2,267.0 L 268.3,266.7 L 273.5,266.3 L 278.7,266.0 L 283.9,265.7 L 289.1,265.4 L 294.3,265.1 L 299.5,264.8 L 304.7,264.5 L 309.8,264.2 L 314.8,263.9 L 319.9,263.5 L 325.1,263.3 L 330.3,263.0 L 335.5,262.6 L 340.8,262.3 L 346.5,261.9" fill="none" stroke="#dc3b26" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-          <!-- Spawn & Finish callouts -->
-          <circle cx="397.9" cy="47.3" r="5" fill="#f3f1eb" stroke="#131619" stroke-width="1.5"/>
-          <text x="410" y="51" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#f3f1eb">SPAWN (1840, 1136)</text>
-          <rect x="342" y="257.4" width="9" height="9" fill="#dc3b26" stroke="#f3f1eb" stroke-width="1.5"/>
-          <text x="360" y="266" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#ff9c8f">FINISH (1742, 725)</text>
-          <text x="18" y="282" font-family="JetBrains Mono, monospace" font-size="10" fill="#7c8a96">X/Z FOOTPRINT 451.4 m &times; 459.5 m &middot; &plusmn;10 m CORRIDOR</text>
-        </svg>
-        <div class="plate-stats">
-          <div class="p-stat"><span>Length</span><strong>1,291.3 m</strong></div>
-          <div class="p-stat"><span>Samples</span><strong>1,292 @ 1 m</strong></div>
-          <div class="p-stat"><span>Ref Lap</span><strong>42.53 s</strong></div>
-          <div class="p-stat"><span>Elevation</span><strong>18.0–66.5 m</strong></div>
-        </div>
-      </figure>
+  <div class="head-row">
+    <h1>Trackmania-RL</h1>
+    <div class="links">
+      <a href="https://github.com/Nishanth1812/Trackmania-RL">GitHub</a>
+      <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/main/PLAN.md">PLAN.md</a>
+      <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/main/tracks/v1/metadata.json">route metadata</a>
     </div>
   </div>
 
-  <section id="topology">
-    <div class="wrap">
-      <p class="sec-kicker">01 / Split Compute</p>
-      <h2>Real-time driving stays local; off-policy SAC runs on Modal T4</h2>
-      <p class="sec-sub">Driving actions never wait on a remote round trip. Completed episodes upload asynchronously between runs, and new actor weights swap in at episode boundaries with SHA-256 verification.</p>
+  <p>A reinforcement learning setup for Trackmania 2020 that runs 20 Hz telemetry inference locally on Windows and trains a Soft Actor-Critic policy remotely on a Modal T4 GPU over pinned TLS. No screenshots or CNNs are used.</p>
+  <p class="status-line"><strong>In progress:</strong> telemetry decoding, virtual gamepad controls, reset checks, the recorded reference route below, and Modal T4 trainer verification (M6) are complete. Full live driving training (Phase J) has not been run yet, so no lap times or learning results are claimed.</p>
 
-      <div class="topo-card">
-        <svg class="topo-svg" viewBox="0 0 920 215" role="img" aria-label="Windows PC running Trackmania 2020, Openplanet TCP 9000, and CPU PyTorch RolloutWorker connected over TLS Modal TCP tunnel to Modal T4 GPU running TMRL Server, Replay Buffer, and SAC Trainer">
-          <defs>
-            <marker id="ta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-              <path d="M0 1 L9 5 L0 9 Z" fill="#131619"/>
-            </marker>
-            <marker id="tr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-              <path d="M0 1 L9 5 L0 9 Z" fill="#dc3b26"/>
-            </marker>
-          </defs>
-          <!-- Windows Zone -->
-          <rect x="10" y="14" width="380" height="186" rx="4" fill="#f3f1eb" stroke="#131619" stroke-width="1.5"/>
-          <text x="24" y="36" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" fill="#256380">WINDOWS WORKSTATION (20 Hz REAL-TIME)</text>
-          <rect x="26" y="52" width="154" height="58" rx="3" fill="#faf9f5" stroke="#b4afa2"/>
-          <text x="38" y="75" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#131619">Trackmania 2020</text>
-          <text x="38" y="94" font-family="JetBrains Mono, monospace" font-size="10" fill="#525c64">Openplanet TCP :9000</text>
+  <figure>
+    <svg viewBox="120 15 360 275" role="img" aria-label="Plotted centerline from tracks/v1/route.npz spanning 1,291.3 meters from spawn to finish">
+      <path d="M 397.9,47.3 L 392.8,48.1 L 387.8,49.7 L 382.7,51.0 L 377.5,50.8 L 372.9,48.4 L 370.0,44.1 L 367.9,39.4 L 366.4,34.4 L 363.0,30.5 L 358.0,30.0 L 352.9,31.1 L 347.9,32.7 L 343.8,35.8 L 340.2,39.6 L 336.6,43.5 L 333.3,47.5 L 331.0,52.2 L 330.0,57.3 L 329.6,62.5 L 329.8,67.7 L 330.2,72.9 L 330.6,77.7 L 331.1,81.9 L 331.7,86.1 L 332.2,90.9 L 332.9,96.0 L 333.5,101.1 L 334.1,105.8 L 334.6,110.2 L 335.7,109.4 L 337.9,104.9 L 336.2,108.5 L 336.5,107.3 L 338.5,102.5 L 339.8,99.9 L 337.9,104.6 L 335.9,109.3 L 334.0,113.3 L 332.7,117.4 L 332.0,122.2 L 332.5,127.3 L 332.7,132.2 L 332.4,137.2 L 331.8,142.4 L 331.7,147.6 L 331.6,152.8 L 330.6,157.9 L 328.4,162.6 L 325.3,166.9 L 321.3,170.2 L 317.1,173.2 L 312.5,175.8 L 307.8,178.0 L 302.7,179.3 L 297.6,180.4 L 292.4,180.8 L 287.2,180.9 L 282.6,180.8 L 278.5,180.7 L 274.1,180.6 L 269.2,180.4 L 264.1,180.3 L 259.7,180.1 L 255.7,180.0 L 250.5,179.5 L 245.3,179.1 L 240.1,178.8 L 234.9,179.3 L 230.1,180.1 L 225.2,180.9 L 220.1,181.8 L 215.1,182.5 L 210.3,182.3 L 205.2,181.4 L 200.1,180.6 L 194.8,180.4 L 189.7,180.8 L 184.6,182.2 L 179.7,184.0 L 175.2,186.6 L 171.3,190.1 L 168.4,194.4 L 166.4,199.3 L 165.4,204.4 L 164.5,209.5 L 163.8,214.7 L 163.2,219.9 L 162.6,225.1 L 162.1,230.3 L 162.3,235.5 L 163.2,240.6 L 164.9,245.6 L 167.2,250.3 L 170.1,254.6 L 173.6,258.4 L 177.8,261.5 L 182.3,264.3 L 187.0,266.4 L 192.0,268.1 L 197.0,269.4 L 202.2,269.9 L 207.4,270.0 L 212.7,269.8 L 217.9,269.6 L 223.1,269.3 L 228.2,269.1 L 233.0,268.8 L 237.9,268.5 L 242.9,268.2 L 247.9,267.9 L 252.9,267.6 L 258.0,267.3 L 263.2,267.0 L 268.3,266.7 L 273.5,266.3 L 278.7,266.0 L 283.9,265.7 L 289.1,265.4 L 294.3,265.1 L 299.5,264.8 L 304.7,264.5 L 309.8,264.2 L 314.8,263.9 L 319.9,263.5 L 325.1,263.3 L 330.3,263.0 L 335.5,262.6 L 340.8,262.3 L 346.5,261.9" fill="none" stroke="var(--corridor)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 397.9,47.3 L 392.8,48.1 L 387.8,49.7 L 382.7,51.0 L 377.5,50.8 L 372.9,48.4 L 370.0,44.1 L 367.9,39.4 L 366.4,34.4 L 363.0,30.5 L 358.0,30.0 L 352.9,31.1 L 347.9,32.7 L 343.8,35.8 L 340.2,39.6 L 336.6,43.5 L 333.3,47.5 L 331.0,52.2 L 330.0,57.3 L 329.6,62.5 L 329.8,67.7 L 330.2,72.9 L 330.6,77.7 L 331.1,81.9 L 331.7,86.1 L 332.2,90.9 L 332.9,96.0 L 333.5,101.1 L 334.1,105.8 L 334.6,110.2 L 335.7,109.4 L 337.9,104.9 L 336.2,108.5 L 336.5,107.3 L 338.5,102.5 L 339.8,99.9 L 337.9,104.6 L 335.9,109.3 L 334.0,113.3 L 332.7,117.4 L 332.0,122.2 L 332.5,127.3 L 332.7,132.2 L 332.4,137.2 L 331.8,142.4 L 331.7,147.6 L 331.6,152.8 L 330.6,157.9 L 328.4,162.6 L 325.3,166.9 L 321.3,170.2 L 317.1,173.2 L 312.5,175.8 L 307.8,178.0 L 302.7,179.3 L 297.6,180.4 L 292.4,180.8 L 287.2,180.9 L 282.6,180.8 L 278.5,180.7 L 274.1,180.6 L 269.2,180.4 L 264.1,180.3 L 259.7,180.1 L 255.7,180.0 L 250.5,179.5 L 245.3,179.1 L 240.1,178.8 L 234.9,179.3 L 230.1,180.1 L 225.2,180.9 L 220.1,181.8 L 215.1,182.5 L 210.3,182.3 L 205.2,181.4 L 200.1,180.6 L 194.8,180.4 L 189.7,180.8 L 184.6,182.2 L 179.7,184.0 L 175.2,186.6 L 171.3,190.1 L 168.4,194.4 L 166.4,199.3 L 165.4,204.4 L 164.5,209.5 L 163.8,214.7 L 163.2,219.9 L 162.6,225.1 L 162.1,230.3 L 162.3,235.5 L 163.2,240.6 L 164.9,245.6 L 167.2,250.3 L 170.1,254.6 L 173.6,258.4 L 177.8,261.5 L 182.3,264.3 L 187.0,266.4 L 192.0,268.1 L 197.0,269.4 L 202.2,269.9 L 207.4,270.0 L 212.7,269.8 L 217.9,269.6 L 223.1,269.3 L 228.2,269.1 L 233.0,268.8 L 237.9,268.5 L 242.9,268.2 L 247.9,267.9 L 252.9,267.6 L 258.0,267.3 L 263.2,267.0 L 268.3,266.7 L 273.5,266.3 L 278.7,266.0 L 283.9,265.7 L 289.1,265.4 L 294.3,265.1 L 299.5,264.8 L 304.7,264.5 L 309.8,264.2 L 314.8,263.9 L 319.9,263.5 L 325.1,263.3 L 330.3,263.0 L 335.5,262.6 L 340.8,262.3 L 346.5,261.9" fill="none" stroke="var(--red)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="397.9" cy="47.3" r="4.8" fill="var(--ink)"/>
+      <text x="410" y="51" font-family="ui-monospace, Consolas, monospace" font-size="10.5" fill="var(--ink)">spawn</text>
+      <rect x="342.5" y="257.9" width="8.5" height="8.5" fill="var(--red)"/>
+      <text x="359" y="266" font-family="ui-monospace, Consolas, monospace" font-size="10.5" fill="var(--red)">finish</text>
+    </svg>
+    <figcaption>Plotted directly from tracks/v1/route.npz — 1,291.3 m, 1,292 samples at 1 m spacing, 42.53 s reference lap, 18.0 to 66.5 m elevation, &plusmn;10 m corridor.</figcaption>
+  </figure>
 
-          <rect x="220" y="52" width="154" height="58" rx="3" fill="#faf9f5" stroke="#b4afa2"/>
-          <text x="232" y="75" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#131619">RolloutWorker</text>
-          <text x="232" y="94" font-family="JetBrains Mono, monospace" font-size="10" fill="#525c64">CPU PyTorch MLP</text>
+  <h2>How the compute is split</h2>
+  <p>Windows runs Trackmania 2020, Openplanet (<code>TMRL_GrabData</code> streaming 44-byte <code>&lt;11f</code> packets on localhost TCP 9000), a virtual Xbox controller (<code>vgamepad</code>), and one TMRL <code>RolloutWorker</code> running CPU PyTorch at 20 Hz. Driving decisions never wait on the network, and a 250 ms staleness watchdog neutralizes controls on any fault.</p>
+  <p>A Modal T4 GPU function runs the TMRL <code>Server</code>, 1,000,000-step replay buffer, and SAC <code>Trainer</code> (256&times;256 MLP actor and critics) with checkpoints saved to a Modal Volume. Completed episodes and actor weights move over a Modal TCP tunnel (port 55555) protected by pinned-certificate TLS and a shared password.</p>
 
-          <rect x="26" y="130" width="348" height="52" rx="3" fill="#131619"/>
-          <text x="40" y="152" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#f3f1eb">TelemetryInterface (rtgym) + vgamepad VX360</text>
-          <text x="40" y="170" font-family="JetBrains Mono, monospace" font-size="10" fill="#9ba7b0">250 ms staleness watchdog &middot; neutral [0,0,0] on fault</text>
+  <h2>Observation and action space</h2>
+  <p>TMRL's built-in LIDAR parses screenshots, so V1 defines its own <code>telemetry-route-v1</code> schema: 15 normalized telemetry and recorded-route features plus 2 previous actions appended by <code>rtgym</code> (21 <code>float32</code> values total), outputting continuous <code>[gas, brake, steer]</code> in <code>[-1, 1]</code>. This is map-assisted driving against a local route, not physical LIDAR.</p>
 
-          <line x1="180" y1="81" x2="214" y2="81" stroke="#131619" stroke-width="1.5" marker-end="url(#ta)"/>
+  <h2>Progress and caveats</h2>
+  <table>
+    <thead><tr><th scope="col">Phases</th><th scope="col">Work</th><th scope="col">State</th></tr></thead>
+    <tbody>
+      <tr><td>A–E</td><td>Openplanet reader, vgamepad controls, reset checks, local TMRL smoke</td><td>Done</td></tr>
+      <tr><td>F–G</td><td>Modal T4 GPU image, pinned-TLS TCP tunnel, M6 benchmark</td><td>Done</td></tr>
+      <tr><td>I</td><td><code>tracks/v1</code> route recorded, reward rules, offline raw-lap replay</td><td>Done</td></tr>
+      <tr><td>J–L</td><td>Unattended SAC training, checkpoint resume, deterministic evaluation</td><td>Not yet run</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>The raw recording had a 4.985 s stationary window-focus gap at spawn (0.07 m displacement) and omitted gear/RPM columns.</li>
+    <li>Track map UID is not recorded; the route applies only to the map and spawn it was recorded on.</li>
+    <li>Offline replay reported zero teleport or corridor violations; live human-lap verification has not been run yet.</li>
+  </ul>
 
-          <!-- Tunnel arrows -->
-          <line x1="392" y1="78" x2="522" y2="78" stroke="#dc3b26" stroke-width="1.8" marker-end="url(#tr)"/>
-          <line x1="528" y1="132" x2="398" y2="132" stroke="#256380" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#ta)"/>
-          <text x="460" y="68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#dc3b26">Episodes (TLS)</text>
-          <text x="460" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#525c64">Modal TCP :55555</text>
-          <text x="460" y="150" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#256380">Actor weights</text>
-
-          <!-- Modal Zone -->
-          <rect x="530" y="14" width="380" height="186" rx="4" fill="#131619"/>
-          <text x="546" y="36" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" fill="#ff9c8f">MODAL T4 GPU FUNCTION (CUDA)</text>
-          <rect x="546" y="52" width="160" height="58" rx="3" fill="#1c2126" stroke="#343d46"/>
-          <text x="558" y="75" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#f3f1eb">TMRL Server</text>
-          <text x="558" y="94" font-family="JetBrains Mono, monospace" font-size="10" fill="#9ba7b0">Pinned cert + secret</text>
-
-          <rect x="734" y="52" width="160" height="58" rx="3" fill="#1c2126" stroke="#343d46"/>
-          <text x="746" y="75" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#f3f1eb">SAC Trainer</text>
-          <text x="746" y="94" font-family="JetBrains Mono, monospace" font-size="10" fill="#9ba7b0">256&times;256 MLP, 1M buf</text>
-
-          <rect x="546" y="130" width="348" height="52" rx="3" fill="#1c2126" stroke="#343d46"/>
-          <text x="560" y="152" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#f3f1eb">Modal Volume Checkpoints + Endpoint Dict</text>
-          <text x="560" y="170" font-family="JetBrains Mono, monospace" font-size="10" fill="#9ba7b0">Resumes replay, actor, critics, targets &amp; counters</text>
-        </svg>
-      </div>
-    </div>
-  </section>
-
-  <section id="contract">
-    <div class="wrap two-col">
-      <div>
-        <p class="sec-kicker">02 / Data Contract</p>
-        <h2>21 floats in, 3 continuous actions out</h2>
-        <p class="sec-sub" style="margin-bottom:1.25rem">Because TMRL's built-in LIDAR parses screenshots, V1 defines a dedicated <code>telemetry-route-v1</code> schema with explicit manifest fingerprinting across both machines.</p>
-        <table class="spec">
-          <thead><tr><th scope="col">Tensor</th><th scope="col">Shape / Range</th><th scope="col">Contents</th></tr></thead>
-          <tbody>
-            <tr><td>Base obs</td><td><code>float32[15]</code></td><td>Speed, motion, lateral route offset, upcoming route curvature, validity flag.</td></tr>
-            <tr><td>Action hist</td><td><code>2 &times; float32[3]</code></td><td>Two previous actions appended by <code>rtgym</code> (21 floats total).</td></tr>
-            <tr><td>Action</td><td><code>float32[3]</code></td><td><code>[gas, brake, steer]</code> in <code>[-1, 1]</code> via <code>vgamepad</code>.</td></tr>
-            <tr><td>Packet</td><td><code>&lt;11f</code> (44 B)</td><td>Speed, distance, XYZ, inputs, finish flag, gear, RPM over TCP 9000.</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div id="status">
-        <p class="sec-kicker">03 / Transparent Progress</p>
-        <h2>Implementation milestones</h2>
-        <p class="sec-sub" style="margin-bottom:1.25rem">Tracked directly against <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/dev/PLAN.md">PLAN.md</a> (Phases A–L). Training begins only after plumbing, safety watchdogs, and route gates pass.</p>
-        <table class="spec">
-          <thead><tr><th scope="col">Phase</th><th scope="col">Scope</th><th scope="col">Status</th></tr></thead>
-          <tbody>
-            <tr><td>A–E</td><td>Openplanet <code>&lt;11f</code> reader, vgamepad, reset, local TMRL smoke</td><td><span class="badge b-done">Verified</span></td></tr>
-            <tr><td>F–G</td><td>Modal T4 GPU image, pinned-TLS TCP tunnel, M6 benchmark</td><td><span class="badge b-done">Verified</span></td></tr>
-            <tr><td>I</td><td><code>tracks/v1</code> route recorded (1,291 m), reward &amp; offline replay</td><td><span class="badge b-done">Recorded</span></td></tr>
-            <tr><td>J–L</td><td>Live unattended SAC training, checkpoint resume &amp; evaluation</td><td><span class="badge b-next">Pending</span></td></tr>
-          </tbody>
-        </table>
-        <div class="caveats">
-          <strong>Documented caveats (<code>tracks/v1/metadata.json</code>):</strong>
-          <ul>
-            <li>Map-assisted driving on one recorded route; track map UID is unrecorded and raw recording had no gear/RPM columns.</li>
-            <li>A 4.985 s stationary window-focus gap occurred at spawn during recording (0.07 m displacement).</li>
-            <li>Offline replay checked zero teleport/corridor violations; live human-lap verification is still open.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
+  <h2>Offline checks</h2>
+  <pre tabindex="0"><code>.\.venv\Scripts\python.exe tests\self_check.py
+.\.venv\Scripts\python.exe scripts\bootstrap_config.py --profile local --server 127.0.0.1 --run-name pipeline_smoke --smoke
+.\.venv\Scripts\python.exe scripts\smoke_pipeline.py local --updates 1</code></pre>
 </main>
 
 <footer>
-  <div class="wrap foot-inner">
-    <div>Trackmania-RL &middot; Telemetry-only SAC research repository (work in progress)</div>
-    <div class="foot-links">
-      <a href="https://github.com/Nishanth1812/Trackmania-RL">Repository</a>
-      <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/dev/PLAN.md">Implementation Plan</a>
-      <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/dev/tracks/v1/metadata.json">Route Metadata</a>
-      <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/dev/docs/brand/README.md">Brand guide</a>
-    </div>
-  </div>
+  Trackmania-RL &middot; <a href="https://github.com/Nishanth1812/Trackmania-RL">GitHub</a> &middot; <a href="https://github.com/Nishanth1812/Trackmania-RL/blob/main/PLAN.md">PLAN.md</a>
 </footer>
 </body>
 </html>
